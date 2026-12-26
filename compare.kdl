@@ -1,0 +1,53 @@
+theme mode="dark" scheme="default"
+coordinate frame="ENU"
+hsplit name="Height delay" {
+    vsplit share=0.62 {
+        viewport name="Gold   baseline     /     Orange   late     /     Teal   corrected" pos="delayed.world_pos + (0,0,0,0, 4.9,-1.6,3.0)" look_at="delayed.world_pos + (0,0,0,0, -0.24,0,0.12)" show_grid=#false active=#true show_view_cube=#false share=0.61
+        viewport name="Common time   /   last shared descent" pos="delayed.world_pos + (0,0,0,0, -1.2,-7.4,2.4)" look_at="delayed.world_pos" show_grid=#false show_view_cube=#false
+    }
+    vsplit share=0.38 {
+        graph "delayed.height, delayed.range_m, corrected.estimate" name="Height, delayed reading, prediction (m)"
+        graph "delayed.flare, corrected.flare" name="Flare command (0 or 1)"
+        graph "delayed.pitch, corrected.pitch" name="Pitch (deg)"
+        graph "delayed.sink, corrected.sink" name="Descent rate (m/s)"
+    }
+}
+object_3d "(0,0,0,1,0,0,0)" orientation="absolute" {
+    glb path="db:field.glb"
+}
+object_3d "baseline.world_pos" orientation="absolute" {
+    glb path="db:baseline.glb"
+}
+object_3d "baseline.main" orientation="absolute" {
+    glb path="db:main.glb"
+}
+object_3d "baseline.tail" orientation="absolute" {
+    glb path="db:tail.glb"
+}
+line_3d baseline.world_pos line_width=1.6 {
+    color 234 189 68
+}
+object_3d "delayed.world_pos" orientation="absolute" {
+    glb path="db:delayed.glb"
+}
+object_3d "delayed.main" orientation="absolute" {
+    glb path="db:main.glb"
+}
+object_3d "delayed.tail" orientation="absolute" {
+    glb path="db:tail.glb"
+}
+line_3d delayed.world_pos line_width=1.6 {
+    color 240 91 35
+}
+object_3d "corrected.world_pos" orientation="absolute" {
+    glb path="db:corrected.glb"
+}
+object_3d "corrected.main" orientation="absolute" {
+    glb path="db:main.glb"
+}
+object_3d "corrected.tail" orientation="absolute" {
+    glb path="db:tail.glb"
+}
+line_3d corrected.world_pos line_width=1.6 {
+    color 19 185 178
+}

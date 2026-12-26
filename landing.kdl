@@ -1,0 +1,35 @@
+theme mode="dark" scheme="default"
+coordinate frame="ENU"
+hsplit name="Autorotation" {
+    vsplit share=0.61 {
+        viewport name="Rotor thrust (cyan) and velocity (amber)" pos="heli.world_pos + (0,0,0,0, 1.10,-2.28,0.89)" look_at="heli.world_pos + (0,0,0,0, -0.16,0,0.04)" show_grid=#false active=#true share=0.68
+        viewport name="Approach   /   9 m pylons   /   5 m ticks" pos="(0,0,0,1, 30,-54,20)" look_at="(27,0,12)" show_arrows=#false show_view_cube=#false
+    }
+    vsplit share=0.39 {
+        graph "heli.height, heli.range_m, heli.estimate" name="Height, reading, estimate (m)"
+        graph "heli.rpm, heli.rpm_seen" name="Shaft and sensed speed (rpm)"
+        graph "heli.command, heli.collective" name="Blade command and response (deg)"
+        graph "heli.sink, heli.vx" name="Down and forward speed (m/s)"
+    }
+}
+object_3d "heli.world_pos" orientation="absolute" {
+    glb path="db:airframe.glb"
+}
+object_3d "main.world_pos" orientation="absolute" {
+    glb path="db:main.glb"
+}
+object_3d "tail.world_pos" orientation="absolute" {
+    glb path="db:tail.glb"
+}
+object_3d "(0,0,0,1,0,0,0)" orientation="absolute" {
+    glb path="db:field.glb"
+}
+line_3d heli.world_pos line_width=1.8 {
+    color 255 201 87
+}
+vector_arrow "heli.lift" origin="heli.world_pos" scale=0.014 {
+    color 47 219 220
+}
+vector_arrow "heli.velocity" origin="heli.world_pos" scale=0.085 {
+    color 245 143 48
+}
