@@ -26,7 +26,6 @@ jobs:
       - run: python drop.py
       - run: python verify_replays.py
       - name: Check the delayed estimator on new seeds and imperfect speed measurements
-        if: ${{ !cancelled() && hashFiles('build/run/summary.json') != '' }}
         run: |
           python campaign.py --out build/wake.csv --first 111324 --dynamic
           python campaign.py --out build/noisy.csv --first 111324 --dynamic --noise 0.15
@@ -51,7 +50,6 @@ jobs:
           echo "${digest#sha256:}  $RUNNER_TEMP/$archive" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" --wildcards '*/elodin'
           cli="$RUNNER_TEMP/${archive%.tar.gz}/elodin"
-          ldd "$cli" | grep "not found" || true
           for layout in *.kdl; do
             echo "Checking $layout"
             "$cli" schematic to-python "$layout" > "$RUNNER_TEMP/$layout.py"

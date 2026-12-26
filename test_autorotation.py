@@ -14,7 +14,7 @@ import reference
 from campaign import score
 from experiment import CASES
 from flight import Scenario, Tachometer, simulate
-from replay import record
+from replay import comparison, record
 from rotor import (
     LAB,
     MIT,
@@ -293,6 +293,23 @@ class RecordingChecks(unittest.TestCase):
                 self.assertEqual(js["buffers"][0]["byteLength"], len(data) - 28 - n)
             with self.assertRaises(FileExistsError):
                 Recording(out)
+
+    def test_comparison_ends_on_common_tick(self):
+        with tempfile.TemporaryDirectory() as td:
+            runs = {
+                name: simulate(CASES[name])
+                for name in ("nominal", "height_delay", "height_predicted")
+            }
+            end = min(r.rows[-1]["time"] for r in runs.values())
+            db = Path(td) / "comparison"
+            comparison(runs, db, LAB)
+            expected = np.arange(int(end * 1000) + 1) * 1000 + Recording.epoch
+            for lane in ("baseline", "delayed", "corrected"):
+                for part in ("world_pos", "main", "tail", "height", "flare"):
+                    index = db / str(component_id(f"{lane}.{part}")) / "index"
+                    times = np.fromfile(index, dtype="<i8", offset=24)
+                    np.testing.assert_array_equal(times, expected)
+            self.assertEqual(min(r.rows[-1]["time"] for r in runs.values()), end)
 
     def test_invalid_time(self):
         with tempfile.TemporaryDirectory() as td:

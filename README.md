@@ -20,7 +20,7 @@ On Windows, you can also run **Open-Elodin.cmd** after generating the recordings
 
 ## Watch the flare
 
-The three aircraft share one time axis. Their lanes are offset visually by 1.9 m to either side. The clocks, longitudinal positions and altitudes come directly from the simulations. The comparison stops at the first aircraft's contact. Use a single-flight replay to see the others reach the ground. The landing mark is fixed at 46 m. The orange and white poles are 9 m tall and the runway ticks are 5 m apart.
+The three aircraft share one time axis. Their lanes are offset visually by 1.9 m to either side. The clocks, longitudinal positions and altitudes come directly from the simulations. The comparison stops on the last shared millisecond at or before the first contact. Use a single-flight replay to see the others reach the ground. The landing mark is fixed at 46 m. The orange and white poles are 9 m tall and the runway ticks are 5 m apart.
 
 | Aircraft | Height input | Flare command | Height then | Downward skid speed at contact | Pitch at contact |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -40,7 +40,9 @@ elodin editor build/run/missed_raw/db --read-only --schematic landing.kdl --offl
 
 The cyan vector shows rotor thrust. The amber vector shows velocity. The arrow scales differ. The recorded blade angles follow integrated shaft phase. Apparent spin can reverse at normal screen refresh rates, especially on the geared tail. Inspect at reduced speed. Close one replay before launching the next on the same ports. Always use `--read-only` with these compact databases.
 
-**Replay verification.** Elodin 0.23.0 opened the nominal and comparison databases on Windows and parsed both KDL layouts. The seven GLB assets passed Khronos validation. Camera framing and playback still need visual verification.
+The comparison gives the aircraft the full height of the left pane. Select the **Pitch** tab next to **Flare command** to follow the attitude change. In a single flight, the three groups on the right switch between pickup speed, age and rotor energy, actuator motion, induced speed and thrust, and the descent measurements.
+
+**Replay checks.** The original comparison ran in Elodin 0.23.0 on Windows. The revised layouts are checked with the Elodin command-line parser. After generating both the offline run and the guided drops, `python verify_replays.py` checks graph channels and meshes, shared timestamps, poses and comparison camera geometry. It projects bounding boxes for each body and both rotors at each recorded time for a 1.2 wide-to-high viewport. These checks cannot detect occlusion, clipped text or GPU rendering problems.
 
 ## What changed across 24 paired descents
 
@@ -56,6 +58,45 @@ The same 24 starting conditions were flown twice, once with a delayed reading an
 Seven cases gained a pass and none lost one. All nine remaining misses exceeded the downward-speed target. Five pairs had higher contact sink speed with correction. Every corrected flight reached the assumed thrust cap and spent some time in uncertain inflow conditions. The speed measurements are ideal and the height timestamps are known. This small development set cannot quantify operational reliability.
 
 **A separate pulse experiment.** Both pickups miss the first shaft edge after 5.72 s. A reciprocal-period estimator sees roughly half speed for one interval. A second estimator provisionally infers a missed turn and revises that decision on another long interval. The raw and guarded cases reach contact at 1.43 and 1.36 m/s downward, respectively. Both meet the three targets. The synthetic pulse test also includes a real sustained slowdown, indistinguishable from the dropout at the first long interval. It does not test an actual mechanical rotor fault.
+
+## What if the wake takes time to respond?
+
+A blade pitch change alters thrust before the flow through the rotor reaches a new equilibrium. The original cases solve for equilibrium on every step. The `wake_` cases carry the induced speed as a state. They start in the same powered trim and receive the same controller settings.
+
+```sh
+elodin editor build/run/wake_comparison/db --read-only --schematic compare.kdl --offline --replay --addr 127.0.0.1:32642
+```
+
+On Windows use `Open-Elodin.cmd wake`. To inspect a single aircraft, select `wake_nominal`, `wake_delay` or `wake_predicted`. Compare induced speed, shaft speed and collective through the flare. In the delayed case the controller brakes later. The delayed run retains a higher minimum rotor speed but reaches the ground with greater sink and pitch.
+
+| Wake model | Height input | Downward skid speed | Pitch at first support | Minimum rotor speed |
+| --- | --- | ---: | ---: | ---: |
+| Steady | Delayed | 1.64 m/s | 8.44° | 957 rpm |
+| Steady | Corrected | 1.36 m/s | 1.40° | 826 rpm |
+| Dynamic | Delayed | 1.61 m/s | 7.39° | 953 rpm |
+| Dynamic | Corrected | 1.37 m/s | 1.26° | 826 rpm |
+
+The apparent air mass follows [NASA TM 88327, section 2](https://ntrs.nasa.gov/api/citations/19870015049/downloads/19870015049.pdf#page=9). It is 0.637 times the mass of air in a sphere with the rotor radius. The model divides blade thrust minus wake momentum flux by that mass to obtain the induced acceleration. Our extension uses the existing forward-flow magnitude and wake factor in that flux. The hover approximation alone offers no validation in recirculating descent. The code integrates rotor, wake and airframe together, then checks the air impulse independently by trapezoidal quadrature. Halving the dynamic step changes nominal downward skid speed by less than 0.001 m/s.
+
+### New starting conditions and an imperfect speed measurement
+
+The next 24 seeds, 111324 through 111347, were reserved for a second comparison. They use the same distributions as the development set and the dynamic wake. The second pass adds independent zero-mean Gaussian errors of 0.15 m/s standard deviation at 20 Hz. This is a sensitivity assumption. Both controllers see the same sequence of errors for each seed. The code keeps the 1 kHz physical speed separate from the held sample.
+
+```sh
+python campaign.py --out build/wake.csv --first 111324 --dynamic
+python campaign.py --out build/noisy.csv --first 111324 --dynamic --noise 0.15
+```
+
+| Speed input | Delayed passes | Corrected passes | Gained | Lost | Both pass | Both miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ideal | 12 | 13 | 3 | 2 | 10 | 9 |
+| Noisy | 11 | 14 | 4 | 1 | 10 | 9 |
+
+Correction helped four noisy cases and hurt one. The single-case result overstates how consistently the correction helps. The two rows reuse starting conditions and the paired counts are small. They cannot establish that adding noise helps. The earlier 8 to 15 result also uses different seeds and a different wake model, so its change cannot be attributed to the wake alone.
+
+### Can the same model explain a vertical drop?
+
+Run `python drop.py` and follow the [guided drop comparison](DROP.md). The simulated light assembly reverses 0.44 s late. The heavier one keeps descending, but misses the observed minimum by 1.70 m/s. Scaling the thrust limit to preserve blade loading makes it reverse incorrectly.
 
 ## Reproduce the comparison and tests
 
@@ -77,6 +118,9 @@ The figure test skips when the PDF is absent. `campaign.py` uses seeds 111300–
 | reference.json and figure3.csv | Paper hash, path counts and per-channel reference envelopes at 20 Hz |
 | comparison.csv | Nominal model versus Stanford flight and simulation curves, aligned at each flare |
 | comparison/db | Three-aircraft replay with native assets |
+| wake_comparison/db | Same comparison with a dynamic inflow state |
+| wake_nominal/db, wake_delay/db and wake_predicted/db | Individual dynamic inflow runs to first support |
+| `build/drop/db` | Guided drops, published readings and thrust-limit sensitivity |
 | missed_raw/db and missed_guard/db | Paired rotor pulse experiment |
 
 ## Model and limits
@@ -90,7 +134,7 @@ The simulated state uses forward speed, positive downward sink and positive nose
 Three sensitivities matter before extending the example.
 
 - Halving the step to 0.5 ms while preserving instrument clocks changes contact speed by less than 0.001 m/s. The alternative 2.5-weight thrust limit changes downward skid speed from 1.36 to 1.14 m/s. The aerodynamic limit matters much more than the integrator step here.
-- The nominal trajectory spends 2.37 s in a region flagged for uncertain inflow and 0.23 s at the coefficient cap. The low-speed descent guard is a diagnostic. A validated recirculating-flow model and independent rotor-drop data are still needed. The changed-inertia and headwind case misses the speed target at 1.58 m/s.
+- The nominal trajectory spends 2.37 s in a region flagged for uncertain inflow and 0.23 s at the coefficient cap. The low-speed descent guard is a diagnostic. The [guided drops](DROP.md) expose large residuals in axial descent. Recirculating flow remains unvalidated. The changed-inertia and headwind case misses the speed target at 1.58 m/s.
 - The planar model omits roll, yaw, blade flexibility, ground effect and impact dynamics. It ends at the first geometric skid crossing. The tail uses a simplified power balance. The current phase does not include hardware testing, full six-axis dynamics, an Elodin SDK flight loop or a real-world controller.
 
 ## Published evidence
@@ -101,7 +145,7 @@ The median plotted crossing of 9 m precedes the marked flare by 132 ms in flight
 
 Against those flight medians, the laboratory model's root mean square differences over 77 points from −1.0 to +2.8 s are 169 rpm, 0.84 m height, 2.59 m/s forward speed and 9.91° pitch. Its flare decelerates forward motion too quickly. These are descriptive differences for a separate airframe. The controller was tuned locally on synthetic descents. It was never fitted to the reference paths.
 
-[Gavrilets, Mettler and Feron, Table 1 and equations 3–7, 11–12 and 28](https://users.encs.concordia.ca/~bwgordon/mit_heli_report.pdf) inform the rotor model and the separate MIT bench. Assumptions are isolated in rotor.py. The next useful validation is the independent [NACA TN 2870 drop experiment, Figure 19](https://ntrs.nasa.gov/api/citations/19930083724/downloads/19930083724.pdf#page=35), followed by a noisy speed sensor test.
+[Gavrilets, Mettler and Feron, Table 1 and equations 3–7, 11–12 and 28](https://users.encs.concordia.ca/~bwgordon/mit_heli_report.pdf) inform the rotor model and the separate MIT bench. Assumptions are isolated in rotor.py. The [NACA TN 2870 comparison](DROP.md) keeps the tower apparatus, input assumptions and measurement errors separate from the free-flight experiment.
 
 ## Licensing
 

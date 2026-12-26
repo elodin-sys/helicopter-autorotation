@@ -101,7 +101,7 @@ def inverse(p, omega, forward, sink, thrust):
 
 
 def apparent_mass(p):
-    """Carpenter-Fridovitch uniform inflow approximation, in kg."""
+    """Carpenter-Fridovich uniform inflow approximation, in kg."""
     return 0.637 * (4 / 3) * p.density * p.area * p.radius
 
 

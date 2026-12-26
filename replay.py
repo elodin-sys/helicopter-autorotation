@@ -83,7 +83,11 @@ def comparison(flights, folder, p):
     """Show three experiments on a shared clock, cropped before first support."""
     db = Recording(folder)
     write_assets(db.assets, p)
+    # Only one lane owns the fractional first-contact sample. Keep that
+    # event in its single-flight replay and end here on the last shared tick.
     end = min(r.rows[-1]["time"] for r in flights.values())
+    end = np.floor(end * 1000) / 1000
+    common = None
     layout = (
         ("nominal", "baseline", 1.9, "EABD44"),
         ("height_delay", "delayed", 0.0, "F05B23"),
@@ -97,6 +101,10 @@ def comparison(flights, folder, p):
             return np.array([r[key] for r in rows], dtype=float)
 
         t = field("time")
+        if common is None:
+            common = t
+        elif not np.array_equal(t, common):
+            raise ValueError(f"{name} does not share the comparison sample clock")
         parts = poses(
             field("x"),
             field("height"),
