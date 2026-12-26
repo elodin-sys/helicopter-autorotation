@@ -7,10 +7,12 @@ from statistics import median
 from typing import NamedTuple
 
 from rotor import (
+    G,
     LAB,
     RPM,
     Aircraft,
     Command,
+    apparent_mass,
     clearance,
     energy,
     forces,
@@ -166,6 +168,11 @@ def simulate(case=Scenario()):
     reason = "timeout"
     max_error = 0.0
     max_residual = 0.0
+    initial_vi = s.induced
+    wake_impulse = 0.0
+    previous_force = None
+    previous_t = 0.0
+    max_impulse_error = 0.0
     flagged = 0.0
     capped = 0.0
     terminal = False
@@ -213,7 +220,21 @@ def simulate(case=Scenario()):
         margin = clearance(p, s)
         err = energy(p, s, powered) + detached - initial - s.work
         max_error = max(max_error, abs(err))
-        max_residual = max(max_residual, abs(f.main.residual))
+        if p.dynamic_inflow:
+            # Integrate net air force independently on the physics clock.
+            # The plant advances velocity at RK4 substages.
+            tilt = s.pitch + s.flap
+            through = s.induced - ((s.vx - wind) * sin(tilt) + s.sink * cos(tilt))
+            across = (s.vx - wind) * cos(tilt) - s.sink * sin(tilt)
+            flux = 2 * p.density * p.area * p.wake * s.induced * sqrt(through**2 + across**2)
+            net = f.main.thrust - flux
+            if previous_force is not None:
+                wake_impulse += 0.5 * (previous_force + net) * (t - previous_t)
+                error = wake_impulse - apparent_mass(p) * (s.induced - initial_vi)
+                max_impulse_error = max(max_impulse_error, abs(error))
+            previous_force, previous_t = net, t
+        else:
+            max_residual = max(max_residual, abs(f.main.residual))
         if clock % 1000 == 0 or terminal:
             rows.append(
                 dict(
@@ -240,6 +261,9 @@ def simulate(case=Scenario()):
                     drive=f.drive,
                     tail_reflected=p.tail_ratio * f.tail,
                     induced=f.main.induced,
+                    induced_rate=f.main.induced_rate,
+                    shaft_W=-f.main.torque * s.omega,
+                    lift_margin_N=f.main.thrust * cos(s.pitch + s.flap) - p.mass * G,
                     rotor_J=0.5 * p.inertia * s.omega**2,
                     energy_error=err,
                     flare=int(ctrl.flare is not None),
@@ -298,7 +322,8 @@ def simulate(case=Scenario()):
         energy_error_J=max_error,
         uncertain_s=flagged,
         capped_s=capped,
-        inflow_residual=max_residual,
+        inflow_residual=None if p.dynamic_inflow else max_residual,
+        air_impulse_error_Ns=max_impulse_error if p.dynamic_inflow else None,
         edges=sensor.count,
     )
     if terminal:

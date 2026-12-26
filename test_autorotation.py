@@ -20,6 +20,7 @@ from rotor import (
     MIT,
     Command,
     G,
+    apparent_mass,
     bench,
     clearance,
     derivative,
@@ -92,6 +93,22 @@ class RotorMechanics(unittest.TestCase):
             self.assertAlmostEqual(
                 energy(p, s, True) - energy(p, s, False), 0.5 * p.engine_inertia * s.omega**2, 8
             )
+
+    def test_wake_starts_in_trim_and_lags_pitch(self):
+        p = replace(LAB, dynamic_inflow=True)
+        s = powered_trim(p, vx=0.0)
+        trim = forces(p, s, True, 0).main
+        self.assertAlmostEqual(trim.thrust, p.mass * G, places=6)
+        self.assertAlmostEqual(trim.induced_rate, 0.0, places=6)
+        pitch = s.collective + 0.01
+        now = disk(p, s.omega, 0.0, 0.0, pitch, s.induced)
+        steady = disk(p, s.omega, 0.0, 0.0, pitch)
+        self.assertGreater(now.induced_rate, 0)
+        self.assertGreater(now.thrust, steady.thrust)
+        self.assertGreater(steady.induced, now.induced)
+        self.assertAlmostEqual(
+            now.thrust - trim.thrust, apparent_mass(p) * now.induced_rate, places=6
+        )
 
     def test_no_loss_shaft_conserves_spin(self):
         p = replace(LAB, friction=0.0, cd=0.0, tail_ratio=1.0, tail_chord=0.0, density=1.225)
@@ -177,6 +194,19 @@ class FlightChecks(unittest.TestCase):
         for key in ("skid_sink_mps", "skid_forward_mps"):
             self.assertLess(abs(a[key] - b[key]), 0.05)
         self.assertLess(abs(a["min_rpm"] / b["min_rpm"] - 1), 0.01)
+
+    def test_dynamic_inflow_convergence(self):
+        a = simulate(CASES["wake_nominal"])
+        b = simulate(CASES["wake_half_step"])
+        for trial in (a, b):
+            self.assertEqual(trial.summary["end"], "first support")
+            self.assertLess(trial.summary["energy_error_J"], 1e-5)
+            self.assertLess(trial.summary["air_impulse_error_Ns"], 0.005)
+            self.assertIsNone(trial.summary["inflow_residual"])
+            self.assertTrue(all(r["drive"] == 0 for r in trial.rows if r["time"] >= 0.5))
+        for key in ("skid_sink_mps", "skid_forward_mps"):
+            self.assertLess(abs(a.summary[key] - b.summary[key]), 0.05)
+        self.assertLess(abs(a.summary["min_rpm"] / b.summary["min_rpm"] - 1), 0.01)
 
     def test_delay_and_correction(self):
         a = simulate(CASES["height_delay"])

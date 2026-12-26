@@ -13,6 +13,7 @@ from replay import comparison, record
 from rotor import LAB, MIT, bench
 
 NOMINAL = Scenario()
+WAKE = Scenario(airframe=replace(LAB, dynamic_inflow=True))
 CASES = {
     "nominal": NOMINAL,
     "height_delay": replace(NOMINAL, delay_ms=200),
@@ -20,6 +21,10 @@ CASES = {
     "missed_raw": replace(NOMINAL, drop_time=5.72, guard=False),
     "missed_guard": replace(NOMINAL, drop_time=5.72),
     "half_step": replace(NOMINAL, step_us=500),
+    "wake_nominal": WAKE,
+    "wake_delay": replace(WAKE, delay_ms=200),
+    "wake_predicted": replace(WAKE, delay_ms=200, predict=True),
+    "wake_half_step": replace(WAKE, step_us=500),
     "weight_limit": replace(NOMINAL, airframe=replace(LAB, limit="weight")),
     "different_inertia": replace(NOMINAL, airframe=replace(LAB, inertia=0.072), wind=-1.25),
     "mit_power_loss": replace(NOMINAL, airframe=MIT, timeout=3.0),
@@ -91,6 +96,9 @@ def build(out, with_reference=True):
             "height_predicted",
             "missed_raw",
             "missed_guard",
+            "wake_nominal",
+            "wake_delay",
+            "wake_predicted",
         ):
             record(run, folder / "db", case.airframe)
         summary["runs"][name] = {
@@ -98,8 +106,15 @@ def build(out, with_reference=True):
             "events": run.events,
             **run.summary,
         }
+        s = run.summary
+        contact = (
+            f"skid={s['skid_sink_mps']:.4f} m/s down, {s['skid_forward_mps']:.4f} m/s forward"
+            if s["end"] == "first support"
+            else f"body sink={s['sink_mps']:.4f} m/s"
+        )
         print(
-            f"{name:20s} {run.summary['end']:18s} sink={run.summary['sink_mps']:.3f} m/s, min={run.summary['min_rpm']:.1f} rpm",
+            f"{name:20s} {s['end']:18s} {contact}, pitch={s['pitch_deg']:.3f} deg, "
+            f"min={s['min_rpm']:.2f} rpm, capped={s['capped_s']:.3f} s",
             flush=True,
         )
     comparison(flights, out / "comparison" / "db", LAB)
