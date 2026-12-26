@@ -42,12 +42,13 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg libgstreamer-plugins-base1.0-0
-          tag=v0.23.0
-          curl -fsSL --retry 3 "https://api.github.com/repos/elodin-sys/elodin/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
           archive=elodin-x86_64-unknown-linux-gnu.tar.gz
-          digest=$(jq -er --arg name "$archive" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:"))' "$RUNNER_TEMP/release.json")
-          curl -fsSL --retry 3 "https://github.com/elodin-sys/elodin/releases/download/$tag/$archive" -o "$RUNNER_TEMP/$archive"
-          echo "${digest#sha256:}  $RUNNER_TEMP/$archive" | sha256sum --check
+          url="https://github.com/elodin-sys/elodin/releases/download/v0.23.0/$archive"
+          curl -fsSL --retry 3 "$url.sha256" -o "$RUNNER_TEMP/$archive.sha256"
+          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/$archive"
+          digest=$(awk 'NR == 1 { print $1 }' "$RUNNER_TEMP/$archive.sha256")
+          [[ "$digest" =~ ^[a-fA-F0-9]{64}$ ]]
+          echo "$digest  $RUNNER_TEMP/$archive" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" --wildcards '*/elodin'
           cli="$RUNNER_TEMP/${archive%.tar.gz}/elodin"
           for layout in *.kdl; do
