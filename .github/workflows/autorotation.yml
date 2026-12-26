@@ -21,3 +21,29 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -v
       - run: python experiment.py --offline
+      - run: python drop.py
+
+  schematics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check layouts with Elodin 0.23.0
+        run: |
+          set -euo pipefail
+          tag=v0.23.0
+          curl -fsSL --retry 3 "https://api.github.com/repos/elodin-sys/elodin/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
+          jq -r '.assets[].name' "$RUNNER_TEMP/release.json" | grep x86_64-unknown-linux-gnu
+          archive=elodin-x86_64-unknown-linux-gnu.tar.gz
+          digest=$(jq -er --arg name "$archive" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:"))' "$RUNNER_TEMP/release.json")
+          curl -fsSL --retry 3 "https://github.com/elodin-sys/elodin/releases/download/$tag/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "${digest#sha256:}  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" --wildcards '*/elodin'
+          cli=$(find "$RUNNER_TEMP" -type f -name elodin -print -quit)
+          for layout in *.kdl; do
+            echo "Checking $layout"
+            "$cli" schematic to-python "$layout" > "$RUNNER_TEMP/$layout.py"
+            python -m py_compile "$RUNNER_TEMP/$layout.py"
+          done
