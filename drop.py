@@ -7,13 +7,13 @@ Only initial conditions and apparatus parameters enter the integrator.
 
 import argparse
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import pi, radians, sqrt
 from pathlib import Path
 
 import numpy as np
 
-from rotor import RPM, Aircraft, disk
+from rotor import MIT, RPM, Aircraft, disk
 from telemetry import Recording
 
 GRAVITY = 9.80665
@@ -64,7 +64,7 @@ def measurements(name):
     return (zero - np.array(y)) * 0.3048 / scale
 
 
-def run_drop(rig, start, seconds, hz=1000, curvature=1.0):
+def run_drop(rig, start, seconds, hz=1000, curvature=1.0, scale_limit=False):
     """Integrate displacement, sink, shaft speed and wake using the flight disk.
 
     Force balance sets the initial induced velocity from zero-pitch blade
@@ -74,6 +74,9 @@ def run_drop(rig, start, seconds, hz=1000, curvature=1.0):
     if not -1 <= curvature <= 1 or hz <= 0 or hz % 5 or seconds <= 0:
         raise ValueError("need monotone pitch, positive duration and a 0.2 s sample grid")
     p = rig.rotor()
+    if scale_limit:
+        # Hold blade loading CT/solidity fixed instead of the MIT disk coefficient.
+        p = replace(p, max_ct=MIT.max_ct * p.solidity / MIT.solidity)
     omega = rig.rpm / RPM
     gain = p.slope * p.solidity / 4
     vi = start - p.mass * GRAVITY / (gain * p.density * p.area * omega * RADIUS)
@@ -143,7 +146,8 @@ def analyze(name, db, dest):
         rpm_times = np.arange(len(rpm)) * 0.4
         db.channel(name + ".observed_rpm", rpm_times, rpm)
         error = np.interp(rpm_times, t, data[:, 3]) - rpm
-        print(f"heavy shaft RMSE={sqrt(np.mean(error[1:]**2)):.1f} rpm, end={error[-1]:+.1f} rpm")
+        rms = sqrt(np.mean(error[1:] ** 2))
+        print(f"heavy shaft RMSE={rms:.1f} rpm, end={error[-1]:+.1f} rpm")
 
     def impulse(speed):
         return rig.rotor().mass * (GRAVITY * times[-1] + speed[0] - speed[-1])
@@ -155,6 +159,13 @@ def analyze(name, db, dest):
     # The exact flash timings were not tabulated. Reverse the curvature
     # with identical endpoints to show sensitivity to pitch history.
     late = run_drop(rig, observed[0], times[-1], curvature=-1.0)
+    scaled = run_drop(rig, observed[0], times[-1], scale_limit=True)
+    db.channel(name + ".scaled", t, scaled[:, 2])
+    scaled_error = np.interp(times, t, scaled[:, 2]) - observed
+    print(
+        f"{name} scaled CT RMSE={sqrt(np.mean(scaled_error[1:] ** 2)):.3f} m/s, "
+        f"minimum={min(scaled[:, 2]):.3f} m/s, reversal={turn(t, scaled[:, 2])} s"
+    )
     print(
         f"{name} RMSE={rmse:.3f} m/s, reversal (data/model)={turn(times, observed)}/"
         f"{turn(t, sink)} s, min={min(observed):.3f}/{min(sink):.3f} m/s, "

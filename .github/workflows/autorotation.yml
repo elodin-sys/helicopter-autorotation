@@ -19,9 +19,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
+      - name: Cache the hash-checked Stanford figure for its regression test
+        run: python -c 'from pathlib import Path; from reference import fetch; fetch(Path(".cache/stanford.pdf"))'
       - run: python -m unittest discover -v
       - run: python experiment.py --offline
       - run: python drop.py
+      - run: python verify_replays.py
+      - name: Check the delayed estimator on new seeds and imperfect speed measurements
+        if: ${{ !cancelled() && hashFiles('build/run/summary.json') != '' }}
+        run: |
+          python campaign.py --out build/wake.csv --first 111324 --dynamic
+          python campaign.py --out build/noisy.csv --first 111324 --dynamic --noise 0.15
 
   schematics:
     runs-on: ubuntu-24.04

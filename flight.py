@@ -2,7 +2,8 @@
 
 from collections import deque
 from dataclasses import dataclass
-from math import cos, degrees, pi, radians, sin, sqrt
+from math import cos, degrees, isfinite, pi, radians, sin, sqrt
+from random import Random
 from statistics import median
 from typing import NamedTuple
 
@@ -138,6 +139,8 @@ class Scenario:
     guard: bool = True
     drop_time: float | None = None
     timeout: float = 14.0
+    sink_noise_mps: float = 0.0
+    sensor_seed: int = 0
 
 
 @dataclass
@@ -149,6 +152,9 @@ class Run:
 
 def simulate(case=Scenario()):
     p = case.airframe
+    if not isfinite(case.sink_noise_mps) or case.sink_noise_mps < 0:
+        raise ValueError("sink noise must be finite and nonnegative")
+    rng = Random(case.sensor_seed)
     us = case.step_us
     if us <= 0 or 50_000 % us or 1000 % us or case.delay_ms < 0:
         raise ValueError("step must divide 1 ms. Delay must be nonnegative.")
@@ -191,11 +197,14 @@ def simulate(case=Scenario()):
             # The first 100 ms are powered. No fake edge is sent to the estimator.
             if not powered and sensor.rpm is None:
                 raise ValueError("no tachometer initialization")
+            measured_sink = s.sink
+            if case.sink_noise_mps:
+                measured_sink += rng.gauss(0.0, case.sink_noise_mps)
             packet = Packet(
                 t,
                 heights[0],
                 (len(heights) - 1) / 1000,
-                s.sink,
+                measured_sink,
                 s.vx,
                 s.pitch,
                 s.rate,
@@ -244,6 +253,7 @@ def simulate(case=Scenario()):
                     skid=margin,
                     vx=s.vx,
                     sink=s.sink,
+                    sink_sample=measured_sink,
                     pitch=degrees(s.pitch),
                     flap=degrees(s.flap),
                     rpm=s.omega * RPM,

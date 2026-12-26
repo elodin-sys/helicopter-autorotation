@@ -230,6 +230,21 @@ class FlightChecks(unittest.TestCase):
             abs(b.summary["skid_sink_mps"] - self.base.summary["skid_sink_mps"]), 0.01
         )
 
+    def test_noise_is_paired_on_the_sensor_clock(self):
+        case = Scenario(sink_noise_mps=0.15, sensor_seed=40, timeout=0.8)
+        a = simulate(case)
+        b = simulate(replace(case, predict=True, step_us=500))
+        c = simulate(replace(case, sensor_seed=41))
+        self.assertNotEqual(a.rows[0]["sink_sample"], c.rows[0]["sink_sample"])
+        self.assertNotEqual(a.rows[0]["sink_sample"], a.rows[0]["sink"])
+        for i in range(0, len(a.rows), 50):
+            x, y = a.rows[i], b.rows[i]
+            self.assertAlmostEqual(x["sink_sample"] - x["sink"], y["sink_sample"] - y["sink"])
+            if i + 49 < len(a.rows):
+                self.assertEqual(x["sink_sample"], a.rows[i + 49]["sink_sample"])
+        with self.assertRaises(ValueError):
+            simulate(Scenario(sink_noise_mps=-0.1))
+
     def test_clocks(self):
         with self.assertRaises(ValueError):
             simulate(Scenario(step_us=750))

@@ -1,14 +1,16 @@
 theme mode="dark" scheme="default"
 telemetry_mode #true
-hsplit name="Guided drop   /   white measured   /   amber model" {
+hsplit name="Guided drop   /   white data   /   amber fixed CT   /   teal scaled CT" {
     vsplit share=0.5 {
-        graph "light.observed, light.sink" name="Light   /   descent (m/s)" {
+        graph "light.observed, light.sink, light.scaled" name="Light   /   descent (m/s)" {
             color 227 229 223
             color 247 166 70
+            color 76 202 192
         }
-        graph "heavy.observed, heavy.sink" name="Heavy   /   descent (m/s)" {
+        graph "heavy.observed, heavy.sink, heavy.scaled" name="Heavy   /   descent (m/s)" {
             color 227 229 223
             color 247 166 70
+            color 76 202 192
         }
         graph "heavy.observed_rpm, heavy.rpm" name="Heavy   /   rotor speed (rpm)" {
             color 227 229 223
@@ -16,13 +18,15 @@ hsplit name="Guided drop   /   white measured   /   amber model" {
         }
     }
     vsplit share=0.5 {
-        graph "holdout.observed, holdout.sink" name="Lower inertia   /   descent (m/s)" {
+        graph "holdout.observed, holdout.sink, holdout.scaled" name="Lower inertia   /   descent (m/s)" {
             color 227 229 223
             color 247 166 70
+            color 76 202 192
         }
-        graph "flagged.observed, flagged.sink" name="Flagged by authors   /   descent (m/s)" {
+        graph "flagged.observed, flagged.sink, flagged.scaled" name="Flagged by authors   /   descent (m/s)" {
             color 227 229 223
             color 247 166 70
+            color 76 202 192
         }
         graph "heavy.pitch, light.pitch" name="Heavy & light   /   pitch (deg)" {
             color 247 166 70
