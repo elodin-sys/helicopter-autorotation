@@ -1,0 +1,9 @@
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+build/
+recordings/
+elodin.exe
+*.log
