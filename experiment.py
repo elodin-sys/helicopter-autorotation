@@ -78,12 +78,20 @@ def build(out, with_reference=True):
     summary = {"mit_inverse_bench": bench(), "runs": {}}
     baseline = None
     flights = {}
+    wake_flights = {}
+    counterparts = {
+        "wake_nominal": "nominal",
+        "wake_delay": "height_delay",
+        "wake_predicted": "height_predicted",
+    }
     for name, case in CASES.items():
         run = simulate(case)
         if name == "nominal":
             baseline = run
         if name in ("nominal", "height_delay", "height_predicted"):
             flights[name] = run
+        if name in counterparts:
+            wake_flights[counterparts[name]] = run
         folder = out / name
         folder.mkdir()
         with (folder / "flight.csv").open("w", newline="") as f:
@@ -118,6 +126,7 @@ def build(out, with_reference=True):
             flush=True,
         )
     comparison(flights, out / "comparison" / "db", LAB)
+    comparison(wake_flights, out / "wake_comparison" / "db", WAKE.airframe)
     if with_reference:
         import reference
 

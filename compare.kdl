@@ -1,15 +1,32 @@
 theme mode="dark" scheme="default"
 coordinate frame="ENU"
+telemetry_mode #true
+environment {
+    ambient scale=1.55
+    sky color="(145,181,202)"
+}
 hsplit name="Height delay" {
-    vsplit share=0.62 {
-        viewport name="Gold   baseline     /     Orange   late     /     Teal   corrected" pos="delayed.world_pos + (0,0,0,0, 4.9,-1.6,3.0)" look_at="delayed.world_pos + (0,0,0,0, -0.24,0,0.12)" show_grid=#false active=#true show_view_cube=#false share=0.61
-        viewport name="Common time   /   last shared descent" pos="delayed.world_pos + (0,0,0,0, -1.2,-7.4,2.4)" look_at="delayed.world_pos" show_grid=#false show_view_cube=#false
-    }
+    viewport name="Gold  live range     /     Orange  200 ms late     /     Teal  corrected" pos="delayed.world_pos + (0,0,0,0, 5.25,-1.95,2.6)" look_at="delayed.world_pos + (0,0,0,0, -0.30,0,0.08)" fov=48.0 show_grid=#false active=#true show_view_cube=#false share=0.62
     vsplit share=0.38 {
-        graph "delayed.height, delayed.range_m, corrected.estimate" name="Height, delayed reading, prediction (m)"
-        graph "delayed.flare, corrected.flare" name="Flare command (0 or 1)"
-        graph "delayed.pitch, corrected.pitch" name="Pitch (deg)"
-        graph "delayed.sink, corrected.sink" name="Descent rate (m/s)"
+        graph "delayed.height, delayed.range_m, corrected.estimate" name="Height (m)   /   white is actual" auto_y_range=#false y_min=-2.0 y_max=31.0 {
+            color 237 237 228
+            color 255 119 60
+            color 52 214 199
+        }
+        tabs {
+            graph "delayed.flare, corrected.flare" name="Flare command" auto_y_range=#false y_min=-0.2 y_max=1.2 {
+                color 255 119 60
+                color 52 214 199
+            }
+            graph "delayed.pitch, corrected.pitch" name="Pitch (deg)" {
+                color 255 119 60
+                color 52 214 199
+            }
+        }
+        graph "delayed.sink, corrected.sink" name="Body descent (m/s)" {
+            color 255 119 60
+            color 52 214 199
+        }
     }
 }
 object_3d "(0,0,0,1,0,0,0)" orientation="absolute" {
